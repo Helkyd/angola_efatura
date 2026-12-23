@@ -10,7 +10,10 @@ DT_SALES_INVOICE_ITEM = "Books Sales Invoice Item"
 DT_NUMBER_SERIES = "Books Number Series"
 DT_TAX = "Books Tax"
 
-DEFAULT_NIF_URL = "https://tl.angolaerp.co.ao/api/method/aoerp_tools.util.angola.validar_nif"
+# Clientes, fornecedores e facturas (empresas e pessoas singulares).
+DEFAULT_NIF_URL = "https://tl.angolaerp.co.ao/api/method/aoerp_tools.util.angola.validar_nif_AGT_all"
+# Serviço antigo: só serve para a morada e o telefone no wizard.
+NIF_ANTIGO_URL = "https://tl.angolaerp.co.ao/api/method/aoerp_tools.util.angola.validar_nif"
 NIF_AGT_URL = "https://tl.angolaerp.co.ao/api/method/aoerp_tools.util.angola.validar_nif_AGT"
 
 # NIF usado em vendas a "Consumidor Final" (não existe no serviço de validação).

@@ -18,6 +18,7 @@ from metagest_light.constantes import (
     DT_SETUP_WIZARD,
     DT_TAX,
     NIF_AGT_URL,
+    NIF_ANTIGO_URL,
     MAPA_MOTIVOS_ISENCAO,
     NIF_CONSUMIDOR_FINAL,
     REGIME_EXCLUSAO,
@@ -223,15 +224,21 @@ def consultar_nif(nif, url_base=None, obrigatorio_rede=False):
     return resultado
 
 
-def consultar_nif_contribuinte(nif, url_base=None, obrigatorio_rede=False):
-    """Consulta o NIF no serviço AGT (empresas e pessoas singulares); se não o encontrar, tenta o serviço antigo.
+def _e_url_antigo(url):
+    """URLs dos serviços `validar_nif` e `validar_nif_AGT`, de qualquer servidor: já não servem para clientes."""
+    caminho = urlsplit(url or "").path.rstrip("/")
+    return caminho.endswith(".validar_nif") or caminho.endswith(".validar_nif_AGT")
 
-    O serviço antigo (`validar_nif`) devolve vazio para NIFs de empresa, por isso não serve sozinho.
+
+def consultar_nif_contribuinte(nif, url_base=None, obrigatorio_rede=False):
+    """Consulta o NIF de um cliente, fornecedor ou factura no serviço `validar_nif_AGT_all`.
+
+    Um URL antigo guardado nas Definições da empresa é ignorado.
     """
-    agt = consultar_nif(nif, url_base=NIF_AGT_URL, obrigatorio_rede=obrigatorio_rede)
-    if agt["valido"] or agt["rede_indisponivel"]:
-        return agt
-    return consultar_nif(nif, url_base=url_base, obrigatorio_rede=obrigatorio_rede)
+    url = (url_base or "").strip()
+    if not url or _e_url_antigo(url):
+        url = DEFAULT_NIF_URL
+    return consultar_nif(nif, url_base=url, obrigatorio_rede=obrigatorio_rede)
 
 
 def consultar_contribuinte_com_cache(nif):
@@ -753,7 +760,7 @@ def dados_nif_empresa(nif, rede_obrigatoria=True):
     if resposta["valido"]:
         # Serviço antigo: [nif, "", NOME, morada, telefone, email, estado, ""]
         try:
-            antigo = consultar_nif(nif_limpo, obrigatorio_rede=False)
+            antigo = consultar_nif(nif_limpo, url_base=NIF_ANTIGO_URL, obrigatorio_rede=False)
             dados = antigo.get("dados")
             if isinstance(dados, (list, tuple)) and len(dados) > 3 and dados[3]:
                 resposta["morada"] = str(dados[3]).strip()
