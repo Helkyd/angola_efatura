@@ -23,7 +23,11 @@ doc_events = {
         "on_update": "metagest_light.efatura.limpar_chaves_do_wizard",
     },
     "Books Party": {
+        "before_naming": "metagest_light.efatura.definir_nome_do_cliente",
         "validate": "metagest_light.efatura.validar_party",
+    },
+    "Books Defaults": {
+        "validate": "metagest_light.series_fiscais.aplicar_series_nos_defaults",
     },
     "Books Item": {
         "validate": "metagest_light.efatura.validar_item",
@@ -42,4 +46,5 @@ require_type_annotated_api_methods = True
 # Wizard de configuração: o NIF preenche nome, regime e morada na pré-visualização.
 override_doctype_class = {
     "Books Setup Wizard": "metagest_light.setup_wizard.SetupWizardNIF",
+    "Books Party": "metagest_light.party_nif.BooksPartyNIF",
 }

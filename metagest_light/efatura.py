@@ -234,6 +234,20 @@ def consultar_nif_contribuinte(nif, url_base=None, obrigatorio_rede=False):
     return consultar_nif(nif, url_base=url_base, obrigatorio_rede=obrigatorio_rede)
 
 
+def consultar_contribuinte_com_cache(nif):
+    """Nome e validade do NIF de um cliente, com cache curta (o formulário pede o preview a cada edição)."""
+    nif_limpo = limpar_nif(nif)
+    chave = f"metagest_light:contribuinte:{nif_limpo}"
+    guardado = frappe.cache.get_value(chave)
+    if guardado:
+        return guardado
+
+    resultado = consultar_nif_contribuinte(nif_limpo, obrigatorio_rede=False)
+    if not resultado["rede_indisponivel"]:
+        frappe.cache.set_value(chave, resultado, expires_in_sec=600 if resultado["valido"] else 60)
+    return resultado
+
+
 def validar_nif_remoto(nif, url_base=None, obrigatorio_rede=False):
     """Compatibilidade: devolve apenas (valido, mensagem)."""
     resultado = consultar_nif_contribuinte(nif, url_base=url_base, obrigatorio_rede=obrigatorio_rede)
@@ -309,6 +323,9 @@ def copiar_dados_fiscais_do_wizard(doc, method=None):
     """
     if frappe.db.get_single_value(DT_SETTINGS, "setup_complete"):
         return
+
+    # O Books marca o setup como completo antes de gravar os Defaults: esta marca diz às séries que ainda é o setup.
+    frappe.flags.metagest_em_setup = True
 
     nif = frappe.db.get_single_value(DT_SETUP_WIZARD, "nif_empresa")
     regime = frappe.db.get_single_value(DT_SETUP_WIZARD, "regime_fiscal_iva")
@@ -403,26 +420,45 @@ def _dados_fiscais_item(item_code, cache=None):
 # ---------------------------------------------------------------------------
 
 
+def _cliente_com_nif(doc):
+    return doc.get("role") != "Supplier"
+
+
+def definir_nome_do_cliente(doc, method=None):
+    """Antes de dar nome ao cliente novo: com o NIF validado, o nome passa a ser o oficial do contribuinte."""
+    if not _cliente_com_nif(doc):
+        return
+    nif = limpar_nif(doc.get("tax_id"))
+    if not nif or _e_consumidor_final(nif):
+        return
+
+    resultado = consultar_contribuinte_com_cache(nif)
+    if resultado["valido"] and resultado.get("nome"):
+        doc.name = resultado["nome"]
+        doc.set("__newname", resultado["nome"])
+
+
 def validar_party(doc, method=None):
-    """Clientes precisam de NIF válido. Fornecedores não são validados."""
-    if doc.get("role") == "Supplier":
+    """Clientes precisam de NIF (Tax ID) válido. Fornecedores não são validados."""
+    if not _cliente_com_nif(doc):
         return
 
     nome = doc.get("__newname") or doc.name or ""
-    nif = limpar_nif(doc.get("nif_angola") or doc.get("tax_id"))
+    nif = limpar_nif(doc.get("tax_id"))
     if not nif:
-        frappe.throw(_("O cliente {0} deve ter o NIF preenchido na criação/gravação.").format(nome))
-
-    if not doc.get("tax_id"):
-        doc.tax_id = nif
-    if not doc.get("nif_angola"):
-        doc.nif_angola = nif
+        frappe.throw(_("O cliente {0} deve ter o NIF (Tax ID) preenchido.").format(nome))
+    doc.tax_id = nif
 
     validado = 0
-    if not _e_consumidor_final(nif):
-        company_doc = _get_company_doc()
-        url_nif = company_doc.get("url_validacao_nif") or DEFAULT_NIF_URL
-        resultado = consultar_nif_contribuinte(nif, url_base=url_nif, obrigatorio_rede=False)
+    if _e_consumidor_final(nif):
+        # Só pode existir um "Cliente Diversos" (NIF do consumidor final).
+        outro = frappe.db.get_value(DT_PARTY, {"tax_id": nif, "name": ["!=", doc.name or ""]}, "name")
+        if outro:
+            frappe.throw(
+                _("Só pode existir um cliente com o NIF {0} (Cliente Diversos). Já existe: {1}.").format(nif, outro)
+            )
+    else:
+        resultado = consultar_contribuinte_com_cache(nif)
         if not resultado["valido"]:
             frappe.throw(resultado["mensagem"])
         validado = 0 if resultado["rede_indisponivel"] else 1
@@ -470,8 +506,7 @@ def _nif_do_cliente(doc):
     party = doc.get("party")
     if not party:
         return ""
-    dados = frappe.db.get_value(DT_PARTY, party, ["nif_angola", "tax_id"], as_dict=True) or {}
-    return limpar_nif(dados.get("nif_angola") or dados.get("tax_id"))
+    return limpar_nif(frappe.db.get_value(DT_PARTY, party, "tax_id"))
 
 
 def validar_sales_invoice(doc, method=None):

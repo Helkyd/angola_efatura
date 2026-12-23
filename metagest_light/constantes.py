@@ -33,3 +33,6 @@ OPCOES_CODIGO_ISENCAO = "\n" + "\n".join(MAPA_MOTIVOS_ISENCAO)
 
 # NIF "completo": empresa (10 dígitos) ou pessoa singular (9 dígitos + 2 letras + 3 dígitos).
 PADRAO_NIF = r"^(\d{10}|\d{9}[A-Z]{2}\d{3})$"
+
+# Só um cliente pode ter o NIF do consumidor final.
+NOME_CLIENTE_DIVERSOS = "Cliente Diversos"

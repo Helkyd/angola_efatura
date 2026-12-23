@@ -1,5 +1,6 @@
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
+from frappe.custom.doctype.property_setter.property_setter import make_property_setter
 
 from metagest_light.constantes import (
     DEFAULT_NIF_URL,
@@ -199,7 +200,7 @@ def criar_campos_efatura():
             {
                 "fieldname": "taxa_retencao_na_fonte",
                 "label": "Taxa de Retenção na Fonte (%)",
-                "fieldtype": "Percent",
+                "fieldtype": "Float",
                 "depends_on": "eval:doc.item_type == 'Service' && doc.retencao_na_fonte",
                 "mandatory_depends_on": "eval:doc.item_type == 'Service' && doc.retencao_na_fonte",
                 "insert_after": "retencao_na_fonte",
@@ -228,19 +229,11 @@ def criar_campos_efatura():
         ],
         "Books Party": [
             {
-                "fieldname": "nif_angola",
-                "label": "NIF (Angola)",
-                "fieldtype": "Data",
-                "insert_after": "tax_id",
-                "depends_on": "eval:doc.role != 'Supplier'",
-                "description": "Número de Identificação Fiscal (obrigatório para clientes)",
-            },
-            {
                 "fieldname": "nif_validado_agt",
                 "label": "NIF Validado Online",
                 "fieldtype": "Check",
                 "default": 0,
-                "insert_after": "nif_angola",
+                "insert_after": "tax_id",
                 "depends_on": "eval:doc.role != 'Supplier'",
                 "read_only": 1,
             },
@@ -320,5 +313,11 @@ def criar_campos_efatura():
     }
 
     create_custom_fields(campos, update=True)
+
+    # O NIF do cliente é o Tax ID do Books: com nome próprio e obrigatório (menos nos fornecedores).
+    make_property_setter("Books Party", "tax_id", "label", "NIF", "Data")
+    make_property_setter(
+        "Books Party", "tax_id", "mandatory_depends_on", "eval:doc.role != 'Supplier'", "Code"
+    )
     frappe.db.commit()
     print("Custom fields da metagest_light atualizados com sucesso.")
